@@ -34,7 +34,7 @@ CLIMATE_DB = {
         "Zaid": (36, 30)
     },
     "Plateau": { # MH, TG, MP, CG, KA-Interiors
-        "Kharif": (29, 80),
+        "Kharif": (28, 80),
         "Rabi": (22, 50),
         "Zaid": (39, 20) # High summer heat
     },
@@ -57,8 +57,78 @@ CLIMATE_DB = {
 
 class YieldEngine:
     def __init__(self):
-        # ... (crop data removed for brevity in diff)
-[... existing crop data ...]
+        self.crop_data = {
+            "Wheat": {
+                "ideal_temp": (15, 25),
+                "ideal_seasons": ["Rabi"],
+                "ideal_soil": ["Loamy", "Clay"],
+                "base_yield": 4000, 
+                "unit": "kg/ha"
+            },
+            "Rice": {
+                "ideal_temp": (20, 35),
+                "ideal_seasons": ["Kharif"],
+                "ideal_soil": ["Clay", "Loamy", "Silt"],
+                "base_yield": 5000,
+                "unit": "kg/ha"
+            },
+            "Corn/Maize": {
+                "ideal_temp": (18, 27),
+                "ideal_seasons": ["Kharif", "Rabi"],
+                "ideal_soil": ["Loamy", "Silt"],
+                "base_yield": 6000,
+                "unit": "kg/ha"
+            },
+            "Soybean": {
+                "ideal_temp": (20, 30),
+                "ideal_seasons": ["Kharif"],
+                "ideal_soil": ["Loamy", "Sandy"],
+                "base_yield": 3000,
+                "unit": "kg/ha"
+            },
+            "Cotton": {
+                "ideal_temp": (25, 35),
+                "ideal_seasons": ["Kharif"],
+                "ideal_soil": ["Loamy", "Clay"],
+                "base_yield": 2000,
+                "unit": "kg/ha"
+            },
+            "Sugarcane": {
+                "ideal_temp": (20, 35),
+                "ideal_seasons": ["Kharif", "Rabi"],
+                "ideal_soil": ["Loamy", "Clay"],
+                "base_yield": 80000,
+                "unit": "kg/ha"
+            },
+            "Potato": {
+                "ideal_temp": (15, 20),
+                "ideal_seasons": ["Rabi"],
+                "ideal_soil": ["Sandy", "Loamy"],
+                "base_yield": 25000,
+                "unit": "kg/ha"
+            },
+            "Tomato": {
+                "ideal_temp": (20, 25),
+                "ideal_seasons": ["Kharif", "Rabi", "Zaid"],
+                "ideal_soil": ["Loamy", "Sandy"],
+                "base_yield": 40000,
+                "unit": "kg/ha"
+            },
+            "Onion": {
+                "ideal_temp": (15, 25),
+                "ideal_seasons": ["Rabi", "Kharif"],
+                "ideal_soil": ["Loamy", "Sandy"],
+                "base_yield": 20000,
+                "unit": "kg/ha"
+            },
+            "Barley": {
+                "ideal_temp": (12, 20),
+                "ideal_seasons": ["Rabi"],
+                "ideal_soil": ["Loamy", "Clay"],
+                "base_yield": 3500,
+                "unit": "kg/ha"
+            }
+        }
 
     def _get_region(self, location: str) -> str:
         loc = location.lower()

@@ -153,7 +153,7 @@ export default function DiseaseDetection() {
           </div>
 
           <div className="grid lg:grid-cols-2 gap-8 max-w-6xl mx-auto">
-            <Card className="border-border/50 animate-fade-in">
+            <Card className="border-border/50 animate-fade-in shadow-lg">
               <CardHeader>
                 <CardTitle className="font-display flex items-center gap-2">
                   <Upload className="w-5 h-5 text-primary" />

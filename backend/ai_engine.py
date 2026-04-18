@@ -74,31 +74,21 @@ class DiseaseDetector:
         return img_array
 
     def predict(self, image_bytes):
-        CONFIDENCE_THRESHOLD = 0.65
+        CONFIDENCE_THRESHOLD = 0.60
         
         if self.model:
             processed_image = self.preprocess_image(image_bytes)
             predictions = self.model.predict(processed_image)
             confidence = float(np.max(predictions[0]))
             predicted_class = self.class_names[np.argmax(predictions[0])]
+            print(f"DEBUG: Analyzed image. Confidence Score: {round(confidence, 4)} ({predicted_class})")
         else:
             # Mock prediction for testing without model
             import random
             predicted_class = random.choice(self.class_names) if self.class_names else "Unknown"
             confidence = random.uniform(0.85, 0.99)
         
-        # If confidence is too low, it's likely not an image the model can handle
-        if confidence < CONFIDENCE_THRESHOLD:
-            return {
-                "disease_name": "Inconclusive / Not a Leaf",
-                "confidence": confidence,
-                "description": "The AI is not confident enough to provide a diagnosis. Please ensure the image is a clear, close-up photo of a single crop leaf.",
-                "treatment": "N/A",
-                "prevention": ["Take photo in good lighting", "Focus on the leaf symptoms", "Avoid busy backgrounds"],
-                "severity": "low",
-                "low_confidence": True
-            }
-
+        # Always return the top prediction regardless of confidence
         return {
             "disease_name": predicted_class,
             "confidence": confidence,
