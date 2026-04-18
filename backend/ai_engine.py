@@ -8,6 +8,8 @@ import json
 MODEL_PATH = os.path.join(os.path.dirname(__file__), "models", "plant_disease_model.h5")
 CLASS_MAPPING_PATH = os.path.join(os.path.dirname(__file__), "models", "class_mapping.json")
 
+from tensorflow.keras.applications.mobilenet_v2 import preprocess_input
+
 class DiseaseDetector:
     def __init__(self):
         self.model = None
@@ -63,32 +65,63 @@ class DiseaseDetector:
             print(f"  Run 'python train_model.py' to train the model.")
             self.model = None
 
-
-    def preprocess_image(self, image_bytes):
-        image = Image.open(io.BytesIO(image_bytes))
-        image = image.resize((224, 224))
-        img_array = np.array(image)
-        # Normalize if needed, usually / 255.0
-        img_array = img_array / 255.0
-        img_array = np.expand_dims(img_array, axis=0)  # Add batch dimension
+    def preprocess_image(self, image_bytes, augmentation=None):
+        """
+        Loads and prepares image. 
+        Supports Test-Time Augmentation (TTA) modes.
+        """
+        img = Image.open(io.BytesIO(image_bytes))
+        img = img.resize((224, 224))
+        
+        if augmentation == 'flip_lr':
+            img = img.transpose(Image.FLIP_LEFT_RIGHT)
+        elif augmentation == 'flip_ud':
+            img = img.transpose(Image.FLIP_TOP_BOTTOM)
+        elif augmentation == 'rotate_90':
+            img = img.rotate(90)
+        elif augmentation == 'rotate_270':
+            img = img.rotate(270)
+        
+        img_array = np.array(img)
+        # Switch to official MobileNetV2 preprocessing ([-1, 1] scaling)
+        img_array = preprocess_input(img_array.astype(np.float32))
+        img_array = np.expand_dims(img_array, axis=0)
         return img_array
 
     def predict(self, image_bytes):
-        CONFIDENCE_THRESHOLD = 0.60
-        
-        if self.model:
-            processed_image = self.preprocess_image(image_bytes)
-            predictions = self.model.predict(processed_image)
-            confidence = float(np.max(predictions[0]))
-            predicted_class = self.class_names[np.argmax(predictions[0])]
-            print(f"DEBUG: Analyzed image. Confidence Score: {round(confidence, 4)} ({predicted_class})")
-        else:
+        if not self.model:
             # Mock prediction for testing without model
             import random
             predicted_class = random.choice(self.class_names) if self.class_names else "Unknown"
-            confidence = random.uniform(0.85, 0.99)
+            return {
+                "disease_name": predicted_class,
+                "confidence": random.uniform(0.85, 0.99),
+                "description": self.get_disease_info(predicted_class, "description"),
+                "treatment": self.get_disease_info(predicted_class, "treatment"),
+                "prevention": self.get_disease_info(predicted_class, "prevention"),
+                "severity": self.get_disease_info(predicted_class, "severity"),
+                "low_confidence": False
+            }
+
+        # Stage 2: Test-Time Augmentation (TTA)
+        # We predict on 5 variations of the image and average the results
+        tta_modes = [None, 'flip_lr', 'flip_ud', 'rotate_90', 'rotate_270']
+        all_preds = []
         
-        # Always return the top prediction regardless of confidence
+        for mode in tta_modes:
+            processed = self.preprocess_image(image_bytes, augmentation=mode)
+            preds = self.model.predict(processed, verbose=0)[0]
+            all_preds.append(preds)
+        
+        # Calculate mean probability across all augmentations
+        avg_preds = np.mean(all_preds, axis=0)
+        
+        top_idx = np.argmax(avg_preds)
+        predicted_class = self.class_names[top_idx]
+        confidence = float(avg_preds[top_idx])
+        
+        print(f"DEBUG: TTA Analysis Complete. Consensus Confidence Score: {round(confidence, 4)} ({predicted_class})")
+
         return {
             "disease_name": predicted_class,
             "confidence": confidence,

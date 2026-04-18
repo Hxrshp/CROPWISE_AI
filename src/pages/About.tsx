@@ -14,6 +14,8 @@ const modelSpecs = {
     classes: "38 disease/healthy categories",
     inputSize: "224×224 RGB",
     features: [
+      "Official MobileNetV2 Normalization ([-1, 1] scaling)",
+      "Test-Time Augmentation (TTA) - 5-way image consensus",
       "Transfer learning from ImageNet pre-trained weights",
       "Dynamic confidence scoring for every prediction",
       "Data augmentation (rotation, shift, zoom, flip)",
