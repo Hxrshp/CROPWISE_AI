@@ -13,6 +13,7 @@ interface DetectionResult {
   treatment: string;
   prevention: string[];
   severity: "low" | "medium" | "high";
+  low_confidence?: boolean;
 }
 
 export default function DiseaseDetection() {
@@ -88,16 +89,25 @@ export default function DiseaseDetection() {
       const data = await response.json();
 
       setResult(data as DetectionResult);
-      // Save to localStorage for dashboard history
-      saveDetection({
-        disease_name: data.disease_name,
-        confidence: data.confidence,
-        severity: data.severity,
-      });
-      toast({
-        title: "Analysis Complete",
-        description: "Disease detection results are ready.",
-      });
+      
+      // Only save to history if confident
+      if (!data.low_confidence) {
+        saveDetection({
+          disease_name: data.disease_name,
+          confidence: data.confidence,
+          severity: data.severity,
+        });
+        toast({
+          title: "Analysis Complete",
+          description: "Disease detection results are ready.",
+        });
+      } else {
+        toast({
+          title: "Inconclusive Result",
+          description: "The AI is unsure about this image.",
+          variant: "destructive"
+        });
+      }
     } catch (error) {
       console.error("Detection error:", error);
       toast({
@@ -129,7 +139,6 @@ export default function DiseaseDetection() {
     <Layout>
       <div className="min-h-[calc(100vh-5rem)] py-12 bg-background">
         <div className="container mx-auto px-4">
-          {/* Header */}
           <div className="text-center mb-12 animate-fade-in">
             <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary/10 text-primary mb-4">
               <Camera className="w-4 h-4" />
@@ -139,18 +148,16 @@ export default function DiseaseDetection() {
               Crop Disease Detection
             </h1>
             <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-              Upload a photo of your crop and our AI will analyze it for diseases,
-              providing diagnosis and treatment recommendations.
+              Upload a clear photo of a crop leaf for diagnosis and treatment.
             </p>
           </div>
 
           <div className="grid lg:grid-cols-2 gap-8 max-w-6xl mx-auto">
-            {/* Upload Section */}
             <Card className="border-border/50 animate-fade-in">
               <CardHeader>
                 <CardTitle className="font-display flex items-center gap-2">
                   <Upload className="w-5 h-5 text-primary" />
-                  Upload Crop Image
+                  Upload Leaf Photo
                 </CardTitle>
               </CardHeader>
               <CardContent>
@@ -175,10 +182,10 @@ export default function DiseaseDetection() {
                       <Camera className="w-8 h-8 text-primary" />
                     </div>
                     <h3 className="font-display font-semibold text-lg text-foreground mb-2">
-                      Drag & Drop or Click to Upload
+                      Drag & Drop or Click
                     </h3>
                     <p className="text-muted-foreground">
-                      Supports JPG, PNG, WEBP (Max 10MB)
+                      Best results with clear, single-leaf photos.
                     </p>
                   </div>
                 ) : (
@@ -193,7 +200,7 @@ export default function DiseaseDetection() {
                         <div className="absolute inset-0 bg-foreground/50 flex items-center justify-center">
                           <div className="text-center text-primary-foreground">
                             <Loader2 className="w-12 h-12 animate-spin mx-auto mb-2" />
-                            <p className="font-medium">Analyzing image...</p>
+                            <p className="font-medium">Analyzing...</p>
                           </div>
                         </div>
                       )}
@@ -205,17 +212,8 @@ export default function DiseaseDetection() {
                         variant="hero"
                         className="flex-1"
                       >
-                        {loading ? (
-                          <>
-                            <Loader2 className="w-4 h-4 animate-spin" />
-                            Analyzing...
-                          </>
-                        ) : (
-                          <>
-                            <Camera className="w-4 h-4" />
-                            Analyze Image
-                          </>
-                        )}
+                        <Camera className="w-4 h-4 mr-2" />
+                        Analyze Photo
                       </Button>
                       <Button onClick={resetAnalysis} variant="outline" disabled={loading}>
                         Reset
@@ -226,12 +224,11 @@ export default function DiseaseDetection() {
               </CardContent>
             </Card>
 
-            {/* Results Section */}
             <Card className={`border-border/50 animate-fade-in ${!result && "opacity-60"}`}>
               <CardHeader>
                 <CardTitle className="font-display flex items-center gap-2">
                   <Shield className="w-5 h-5 text-primary" />
-                  Detection Results
+                  AI Analysis
                 </CardTitle>
               </CardHeader>
               <CardContent>
@@ -241,15 +238,42 @@ export default function DiseaseDetection() {
                       <Info className="w-8 h-8 text-muted-foreground" />
                     </div>
                     <h3 className="font-display font-semibold text-lg text-foreground mb-2">
-                      No Analysis Yet
+                      Ready to Analyze
                     </h3>
                     <p className="text-muted-foreground">
-                      Upload and analyze an image to see results here.
+                      Upload an image to start detection.
                     </p>
+                  </div>
+                ) : result.low_confidence ? (
+                  <div className="text-center py-8">
+                    <div className="w-16 h-16 rounded-full bg-destructive/10 flex items-center justify-center mx-auto mb-4">
+                      <AlertTriangle className="w-8 h-8 text-destructive" />
+                    </div>
+                    <h3 className="font-display font-bold text-xl text-foreground mb-2">
+                      {result.disease_name}
+                    </h3>
+                    <div className="p-4 rounded-xl bg-muted border border-border text-left mb-6">
+                      <p className="text-foreground leading-relaxed">
+                        {result.description}
+                      </p>
+                    </div>
+                    <div className="space-y-3 text-left">
+                      <h4 className="font-semibold text-foreground flex items-center gap-2">
+                        <Camera className="w-4 h-4 text-primary" />
+                        How to get better results:
+                      </h4>
+                      <ul className="space-y-2">
+                        {result.prevention.map((tip, index) => (
+                          <li key={index} className="flex items-start gap-2 text-sm text-muted-foreground">
+                            <CheckCircle2 className="w-4 h-4 text-primary mt-0.5 flex-shrink-0" />
+                            <span>{tip}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
                   </div>
                 ) : (
                   <div className="space-y-6">
-                    {/* Disease Name & Confidence */}
                     <div className="flex items-start justify-between">
                       <div>
                         <div className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-sm font-medium mb-2 ${getSeverityColor(result.severity)}`}>
@@ -268,32 +292,29 @@ export default function DiseaseDetection() {
                       </div>
                     </div>
 
-                    {/* Description */}
                     <div>
                       <h4 className="font-semibold text-foreground mb-2">Description</h4>
-                      <p className="text-muted-foreground leading-relaxed">
+                      <p className="text-muted-foreground leading-relaxed text-sm">
                         {result.description}
                       </p>
                     </div>
 
-                    {/* Treatment */}
                     <div className="p-4 rounded-xl bg-success/10 border border-success/20">
                       <h4 className="font-semibold text-success mb-2 flex items-center gap-2">
                         <CheckCircle2 className="w-4 h-4" />
-                        Recommended Treatment
+                        Treatment
                       </h4>
-                      <p className="text-foreground leading-relaxed">
+                      <p className="text-foreground text-sm leading-relaxed">
                         {result.treatment}
                       </p>
                     </div>
 
-                    {/* Prevention */}
                     <div>
-                      <h4 className="font-semibold text-foreground mb-3">Prevention Tips</h4>
+                      <h4 className="font-semibold text-foreground mb-3">Prevention</h4>
                       <ul className="space-y-2">
                         {result.prevention.map((tip, index) => (
-                          <li key={index} className="flex items-start gap-2 text-muted-foreground">
-                            <CheckCircle2 className="w-4 h-4 text-primary mt-1 flex-shrink-0" />
+                          <li key={index} className="flex items-start gap-2 text-sm text-muted-foreground">
+                            <CheckCircle2 className="w-4 h-4 text-primary mt-0.5 flex-shrink-0" />
                             <span>{tip}</span>
                           </li>
                         ))}
@@ -308,4 +329,4 @@ export default function DiseaseDetection() {
       </div>
     </Layout>
   );
-}
+}

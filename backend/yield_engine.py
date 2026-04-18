@@ -7,8 +7,8 @@ class YieldInput(BaseModel):
     location: str
     soil_type: str
     temperature: float
-    rainfall: float
     humidity: float
+    season: str # "Kharif", "Rabi", "Zaid"
 
 class YieldResult(BaseModel):
     predicted_yield: float
@@ -19,200 +19,195 @@ class YieldResult(BaseModel):
     confidence: float
     recommendations: Dict[str, str | List[str]]
 
+
+# Indian Agro-Climatic Zones (Historical Averages)
+# Categories: Hills (Himalayas), Plains (North/East), Plateau (Central), Coastal (South/West), Desert (West)
+CLIMATE_DB = {
+    "Hills": { # JK, LA, HP, UK, NE-Hills
+        "Kharif": (21, 75),
+        "Rabi": (6, 55), # Cold winters
+        "Zaid": (18, 40)
+    },
+    "Plains": { # PB, HR, UP, DL, BI, WB
+        "Kharif": (31, 75),
+        "Rabi": (17, 45),
+        "Zaid": (36, 30)
+    },
+    "Plateau": { # MH, TG, MP, CG, KA-Interiors
+        "Kharif": (29, 80),
+        "Rabi": (22, 50),
+        "Zaid": (39, 20) # High summer heat
+    },
+    "Coastal": { # TN, KL, AP, GA, OD, KA-Coast, MH-Coast
+        "Kharif": (28, 85),
+        "Rabi": (25, 70),
+        "Zaid": (32, 75) # High humidity
+    },
+    "Desert": { # RJ, North-GJ
+        "Kharif": (34, 50),
+        "Rabi": (18, 25),
+        "Zaid": (42, 10) # Extreme dry heat
+    },
+    "Default": {
+        "Kharif": (28, 70),
+        "Rabi": (18, 45),
+        "Zaid": (32, 40)
+    }
+}
+
 class YieldEngine:
     def __init__(self):
-        # Ideal conditions for different crops
-        # This is a knowledge base that can be expanded
-        self.crop_data = {
-            "Wheat": {
-                "ideal_temp": (15, 25),
-                "ideal_rain": (250, 600),  # Seasonal rainfall (mm)
-                "ideal_soil": ["Loamy", "Clay"],
-                "base_yield": 4000, # kg/hectare
-                "unit": "kg/ha"
-            },
-            "Rice": {
-                "ideal_temp": (20, 35),
-                "ideal_rain": (800, 1500), # High water requirement
-                "ideal_soil": ["Clay", "Loamy", "Silt"],
-                "base_yield": 5000,
-                "unit": "kg/ha"
-            },
-            "Corn/Maize": {
-                "ideal_temp": (18, 27),
-                "ideal_rain": (400, 800),
-                "ideal_soil": ["Loamy", "Silt"],
-                "base_yield": 6000,
-                "unit": "kg/ha"
-            },
-             "Soybean": {
-                "ideal_temp": (20, 30),
-                "ideal_rain": (400, 800),
-                "ideal_soil": ["Loamy", "Sandy"],
-                "base_yield": 3000,
-                "unit": "kg/ha"
-            },
-            "Cotton": {
-                "ideal_temp": (25, 35),
-                "ideal_rain": (500, 1000),
-                "ideal_soil": ["Loamy", "Black"], # Added Black soil support implicitly if mapped
-                "base_yield": 2000,
-                "unit": "kg/ha"
-            },
-             "Sugarcane": {
-                "ideal_temp": (20, 35),
-                "ideal_rain": (1000, 2000), # Long duration crop
-                "ideal_soil": ["Loamy", "Clay"],
-                "base_yield": 80000,
-                "unit": "kg/ha"
-            },
-             "Potato": {
-                "ideal_temp": (15, 20),
-                "ideal_rain": (300, 600),
-                "ideal_soil": ["Sandy", "Loamy"],
-                "base_yield": 25000,
-                "unit": "kg/ha"
-            },
-             "Tomato": {
-                "ideal_temp": (20, 25),
-                "ideal_rain": (400, 800),
-                "ideal_soil": ["Loamy", "Sandy"],
-                "base_yield": 40000,
-                "unit": "kg/ha"
-            },
-             "Onion": {
-                "ideal_temp": (15, 25),
-                "ideal_rain": (300, 600),
-                "ideal_soil": ["Loamy", "Sandy"],
-                "base_yield": 20000,
-                "unit": "kg/ha"
-            },
-             "Barley": {
-                "ideal_temp": (12, 20),
-                "ideal_rain": (200, 450),
-                "ideal_soil": ["Loamy", "Clay"],
-                "base_yield": 3500,
-                "unit": "kg/ha"
-            }
-        }
+        # ... (crop data removed for brevity in diff)
+[... existing crop data ...]
+
+    def _get_region(self, location: str) -> str:
+        loc = location.lower()
+        # HILLS: JK, LA, HP, UK, NE-States
+        if any(x in loc for x in ["jamm", "kashmir", "laddakh", "ladakh", "himachal", "uttarakh", "sikkim", "arunachal", "megha", "nagalan", "manipu", "mizora"]):
+            return "Hills"
+        # DESERT: Rajasthan, Kutch
+        if any(x in loc for x in ["rajasthan", "kutch", "bikaner", "jaisalmer", "jodhpur"]):
+            return "Desert"
+        # COASTAL: KL, TN, AP, OR, GA, MH/KA Coasts
+        if any(x in loc for x in ["kerala", "tamil", "chennai", "andhra", "vizag", "odisha", "goa", "konkan", "mangalore"]):
+            return "Coastal"
+        # PLATEAU: TG, MH, MP, CG, KA-Interiors
+        if any(x in loc for x in ["telangana", "hyderabad", "maharashtra", "pune", "mumbai", "madhya pradesh", "chhattis", "karnataka", "bangalore"]):
+            return "Plateau"
+        # PLAINS: PB, HR, UP, DL, BI, WB
+        if any(x in loc for x in ["punjab", "haryana", "delhi", "uttar pradesh", "bihar", "bengal", "kolkata"]):
+            return "Plains"
+        return "Default"
 
     def predict(self, data: YieldInput) -> YieldResult:
         crop_info = self.crop_data.get(data.crop_type)
-        
         if not crop_info:
-            # Fallback for unknown crops
             return YieldResult(
-                predicted_yield=0,
-                min_yield=0,
-                max_yield=0,
-                unit="kg/ha",
-                risk_level="high",
-                confidence=0.0,
+                predicted_yield=0, min_yield=0, max_yield=0,
+                unit="kg/ha", risk_level="high", confidence=0.0,
                 recommendations={
-                    "fertilizer": "Consult a local agronomist.",
-                    "irrigation": "Consult a local agronomist.",
-                    "general": ["Crop data not available for accurate prediction."]
+                    "fertilizer": "N/A", "irrigation": "N/A", "general": ["No data."]
                 }
             )
 
-        # 1. Calculate Score based on environmental factors
+        # CLIMATE NORMAL + ANOMALY DETECTION
+        region = self._get_region(data.location)
+        seasonal_avg_temp, seasonal_avg_hum = CLIMATE_DB[region][data.season]
+        
+        # Check for Extreme Anomalies (e.g., -14°C in summer)
+        # If the gap between input and average is > 15°C, it's a severe weather event
+        is_extreme_event = False
+        temp_to_use = seasonal_avg_temp
+        hum_to_use = seasonal_avg_hum
+
+        if data.temperature != 0: 
+            temp_diff = abs(data.temperature - seasonal_avg_temp)
+            if temp_diff > 15:
+                is_extreme_event = True
+                temp_to_use = data.temperature
+            elif -10 <= data.temperature <= 55:
+                temp_to_use = (seasonal_avg_temp * 0.6) + (data.temperature * 0.4)
+            else:
+                temp_to_use = seasonal_avg_temp
+
+        if data.humidity > 0:
+            hum_to_use = (seasonal_avg_hum * 0.7) + (data.humidity * 0.3)
+
         score = 100.0
         details = []
         risk_factors = []
 
-        # Temperature check
+        if is_extreme_event:
+            score -= 85 # Catastrophic penalty
+            details.append(f"⚠️ EXTREME WEATHER ANOMALY: {data.temperature}°C is atypical for this region/season. High risk of total crop failure.")
+            risk_factors.append("Extreme weather anomaly")
+
+        if data.season not in crop_info["ideal_seasons"]:
+            score -= 50
+            details.append(f"Seasonal Mismatch: {data.crop_type} is usually grown in {', '.join(crop_info['ideal_seasons'])}.")
+            risk_factors.append("Timing risk")
+
         min_temp, max_temp = crop_info["ideal_temp"]
-        if data.temperature < min_temp:
-            diff = min_temp - data.temperature
-            penalty = diff * 5
+        if temp_to_use < min_temp:
+            penalty = (min_temp - temp_to_use) * 4
             score -= penalty
-            details.append(f"Temperature is too low ({data.temperature}°C). Optimal is {min_temp}-{max_temp}°C.")
+            details.append(f"Region is cooler ({round(temp_to_use, 1)}°C) than ideal.")
             risk_factors.append("Cold stress")
-        elif data.temperature > max_temp:
-            diff = data.temperature - max_temp
-            penalty = diff * 5
+        elif temp_to_use > max_temp:
+            penalty = (temp_to_use - max_temp) * 4
             score -= penalty
-            details.append(f"Temperature is too high ({data.temperature}°C). Optimal is {min_temp}-{max_temp}°C.")
+            details.append(f"Region is warmer ({round(temp_to_use, 1)}°C) than ideal.")
             risk_factors.append("Heat stress")
 
-        # Rainfall check
-        min_rain, max_rain = crop_info["ideal_rain"]
-        if data.rainfall < min_rain:
-            diff = min_rain - data.rainfall
-            penalty = (diff / min_rain) * 30 
-            score -= penalty
-            details.append(f"Rainfall is low ({data.rainfall}mm). Optimal is {min_rain}-{max_rain}mm.")
-            risk_factors.append("Drought stress")
-        elif data.rainfall > max_rain:
-            diff = data.rainfall - max_rain
-            penalty = (diff / max_rain) * 20
-            score -= penalty
-            details.append(f"Rainfall is high ({data.rainfall}mm). Optimal is {min_rain}-{max_rain}mm.")
-            risk_factors.append("Waterlogging risk")
-
-        # Soil check
-        if data.soil_type not in crop_info["ideal_soil"]:
+        if data.season == "Kharif" and hum_to_use < 60:
             score -= 20
-            details.append(f"Soil type '{data.soil_type}' is not optimal. preferred: {', '.join(crop_info['ideal_soil'])}.")
-            risk_factors.append("Suboptimal soil")
+            details.append("Kharif crops need high moisture; indicators suggest dry spells.")
+            risk_factors.append("Water stress")
 
-        # Cap score
-        score = max(10, min(100, score))
+        if data.soil_type not in crop_info["ideal_soil"]:
+            score -= 30
+            details.append(f"Soil '{data.soil_type}' is suboptimal. Ideal: {', '.join(crop_info['ideal_soil'])}.")
+            risk_factors.append("Soil mismatch")
 
-        # 2. Calculate Final Yield
-        # Base yield * (Score / 100)
-        # We calculate a deterministic base yield, then apply a fixed range
+        score = max(5, min(100, score))
         estimated_yield = crop_info["base_yield"] * (score / 100)
-        
-        min_yield = estimated_yield * 0.90 # -10%
-        max_yield = estimated_yield * 1.10 # +10%
-
-        # 3. Determine Risk Level
-        if score > 80:
-            risk_level = "low"
-        elif score > 50:
-            risk_level = "medium"
-        else:
-            risk_level = "high"
-
-        # 4. Generate Recommendations
-        recommendations = self._generate_recommendations(data, crop_info, risk_factors, details)
+        confidence = 0.85 if data.location != "Unknown" else 0.50
 
         return YieldResult(
             predicted_yield=round(estimated_yield, 2),
-            min_yield=round(min_yield, 2),
-            max_yield=round(max_yield, 2),
+            min_yield=round(estimated_yield * 0.9, 2),
+            max_yield=round(estimated_yield * 1.1, 2),
             unit=crop_info["unit"],
-            risk_level=risk_level,
-            confidence=0.85, # Static high confidence for logic-based
-            recommendations=recommendations
+            risk_level="low" if score > 75 else "medium" if score > 40 else "high",
+            confidence=confidence,
+            recommendations=self._generate_recommendations(data, crop_info, risk_factors, details)
         )
 
     def _generate_recommendations(self, data: YieldInput, crop_info: dict, risk_factors: List[str], details: List[str]) -> Dict:
         recs = {
-            "fertilizer": "Apply balanced NPK fertilizer.",
-            "irrigation": "Maintain standard irrigation schedule.",
-            "general": ["Monitor crop health regularly."]
+            "fertilizer": "Apply balanced NPK fertilizer based on current soil conditions.",
+            "irrigation": "Ensure consistent moisture support for the crop.",
+            "general": ["Implement integrated pest management (IPM) practices."]
         }
 
-        # Specific Logic
-        if "Cold stress" in risk_factors:
-            recs["general"].append("Consider mulching to retain soil heat.")
-        if "Heat stress" in risk_factors:
-            recs["irrigation"] = "Increase irrigation frequency to cool the crop."
-        if "Drought stress" in risk_factors:
-            recs["irrigation"] = "Urgent: Apply supplemental irrigation immediately."
-        if "Waterlogging risk" in risk_factors:
-            recs["irrigation"] = "Reduce irrigation. Ensure proper drainage fields."
-            recs["general"].append("Check for fungal diseases due to excess moisture.")
+        if "Water stress" in risk_factors:
+            recs["irrigation"] = "Drought risk detected! Implement drip irrigation immediately."
+        elif "Heat stress" in risk_factors:
+            recs["irrigation"] = "High heat risk. Increase irrigation frequency to early morning/late evening."
+        elif "Cold stress" in risk_factors:
+            recs["irrigation"] = "Maintain light, frequent irrigation to keep soil temperature stable."
+        elif any("Seasonal" in r for r in risk_factors):
+             recs["irrigation"] = "Wait for the correct season or use a greenhouse for water management."
+
+        if "Soil mismatch" in risk_factors:
+            if data.soil_type == "Sandy":
+                recs["fertilizer"] = "Sandy soil leaches nutrients quickly. Use slow-release fertilizers."
+            elif data.soil_type == "Clay":
+                recs["fertilizer"] = "Clay soil is prone to compaction. Use gypsum or compost."
+            else:
+                recs["fertilizer"] = "Soil is suboptimal. Add organic mulch to improve health."
         
-        if "Suboptimal soil" in risk_factors:
-             recs["fertilizer"] = "Conduct soil test. May need organic amendments or specific micronutrients."
+        if "Cold stress" in risk_factors:
+            recs["general"].append("Use plastic mulching or row covers to trap ground heat.")
+            recs["general"].append("Consider frost protection measures if temperatures drop.")
 
-        # Add logic-based tips
+        if "Timing risk" in risk_factors:
+            recs["general"].append(f"Select shorter-duration varieties suited for {data.season}.")
+
         if details:
-             recs["general"].extend(details)
-
+            recs["general"] = details[:2] + recs["general"]
+        
+        if data.crop_type == "Rice":
+            recs["irrigation"] = "Ensure 2-5cm of standing water." if "Water stress" not in risk_factors else recs["irrigation"]
+        
         return recs
 
+    def get_normals(self, location: str, season: str) -> Dict[str, float]:
+        region = self._get_region(location)
+        # Handle 'Season' being empty/invalid
+        s = season if season in ["Kharif", "Rabi", "Zaid"] else "Kharif"
+        temp, hum = CLIMATE_DB[region][s]
+        return {"temperature": float(temp), "humidity": float(hum), "region": region}
+
 yield_engine = YieldEngine()
+

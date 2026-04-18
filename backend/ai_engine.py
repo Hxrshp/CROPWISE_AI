@@ -74,10 +74,12 @@ class DiseaseDetector:
         return img_array
 
     def predict(self, image_bytes):
+        CONFIDENCE_THRESHOLD = 0.65
+        
         if self.model:
             processed_image = self.preprocess_image(image_bytes)
             predictions = self.model.predict(processed_image)
-            confidence = np.max(predictions[0])
+            confidence = float(np.max(predictions[0]))
             predicted_class = self.class_names[np.argmax(predictions[0])]
         else:
             # Mock prediction for testing without model
@@ -85,13 +87,26 @@ class DiseaseDetector:
             predicted_class = random.choice(self.class_names) if self.class_names else "Unknown"
             confidence = random.uniform(0.85, 0.99)
         
+        # If confidence is too low, it's likely not an image the model can handle
+        if confidence < CONFIDENCE_THRESHOLD:
+            return {
+                "disease_name": "Inconclusive / Not a Leaf",
+                "confidence": confidence,
+                "description": "The AI is not confident enough to provide a diagnosis. Please ensure the image is a clear, close-up photo of a single crop leaf.",
+                "treatment": "N/A",
+                "prevention": ["Take photo in good lighting", "Focus on the leaf symptoms", "Avoid busy backgrounds"],
+                "severity": "low",
+                "low_confidence": True
+            }
+
         return {
             "disease_name": predicted_class,
-            "confidence": float(confidence),
+            "confidence": confidence,
             "description": self.get_disease_info(predicted_class, "description"),
             "treatment": self.get_disease_info(predicted_class, "treatment"),
             "prevention": self.get_disease_info(predicted_class, "prevention"),
-            "severity": self.get_disease_info(predicted_class, "severity")
+            "severity": self.get_disease_info(predicted_class, "severity"),
+            "low_confidence": False
         }
 
     def get_disease_info(self, disease_name, info_type):

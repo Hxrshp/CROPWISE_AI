@@ -28,7 +28,6 @@ def health_check():
 
 from ai_engine import detector
 from fastapi import File, UploadFile
-import uvicorn
 
 @app.post("/predict/disease")
 async def predict_disease(file: UploadFile = File(...)):
@@ -43,5 +42,10 @@ def predict_yield(data: YieldInput):
     result = yield_engine.predict(data)
     return result
 
+@app.get("/api/climate/normals")
+def get_climate_normals(location: str, season: str = "Kharif"):
+    return yield_engine.get_normals(location, season)
+
 if __name__ == "__main__":
+    import uvicorn
     uvicorn.run(app, host="0.0.0.0", port=8000)
