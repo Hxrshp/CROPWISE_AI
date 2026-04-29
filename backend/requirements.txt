@@ -7,3 +7,5 @@ pillow
 requests
 matplotlib
 scikit-learn
+opencv-python
+tensorflow-datasets

@@ -124,30 +124,43 @@ export default function YieldPrediction() {
     setFetchingWeather(true);
     try {
       const API_KEY = "ebd9cb275530e32cbbe9bd77a8f2e000";
+      // We still use OWM to get the NAME of the location from coordinates
       const response = await fetch(
         `https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&appid=${API_KEY}&units=metric`
       );
 
-      if (!response.ok) throw new Error("Weather not found");
+      if (!response.ok) throw new Error("Location not found");
 
       const data = await response.json();
-      setFormData(prev => ({
-        ...prev,
-        location: data.name,
-        // We still fetch current temp/hum as a starting point, but the backend will NUDGE it towards the historical mean
-        temperature: data.main.temp.toString(),
-        humidity: data.main.humidity.toString(),
-      }));
+      const locationName = data.name;
 
-      toast({
-        title: "Location Detected",
-        description: `Using regional climate data for ${data.name}.`,
-      });
+      // Now fetch internal NORMALS for this location and current season
+      const normalResponse = await fetch(
+        `http://localhost:8000/api/climate/normals?location=${encodeURIComponent(locationName)}&season=${formData.season || "Kharif"}`
+      );
+
+      if (normalResponse.ok) {
+        const normalData = await normalResponse.json();
+        setFormData(prev => ({
+          ...prev,
+          location: locationName,
+          temperature: normalData.temperature.toString(),
+          humidity: normalData.humidity.toString(),
+        }));
+
+        toast({
+          title: "Region Identified",
+          description: `Loaded historical ${formData.season || "Kharif"} normals for ${locationName} (${normalData.region}).`,
+        });
+      } else {
+        setFormData(prev => ({ ...prev, location: locationName }));
+        throw new Error("Region normals not available");
+      }
     } catch (error) {
       console.error(error);
       toast({
-        title: "Fetch Failed",
-        description: "Could not fetch weather data for your location.",
+        title: "Detection Partial",
+        description: "Found your location, but could not load regional benchmarks. Please enter details manually.",
         variant: "destructive",
       });
     } finally {
@@ -165,9 +178,18 @@ export default function YieldPrediction() {
       return;
     }
 
+    if (!formData.season) {
+      toast({
+        title: "Season Required",
+        description: "Please select a season first to fetch correct climate data.",
+        variant: "destructive",
+      });
+      return;
+    }
+
     toast({
       title: "Detecting Location...",
-      description: "Please allow location access.",
+      description: "Identifying your Agro-Climatic zone.",
     });
 
     navigator.geolocation.getCurrentPosition(
@@ -185,70 +207,43 @@ export default function YieldPrediction() {
   };
 
   const fetchWeatherByName = async () => {
-    if (!formData.location) {
+    if (!formData.location || !formData.season) {
       toast({
-        title: "Location Required",
-        description: "Please enter a location first.",
+        title: "Parameters Required",
+        description: "Please enter a location and select a season first.",
         variant: "destructive",
       });
       return;
     }
 
-    const INDIAN_STATES = [
-      "andhra", "telangana", "maharashtra", "punjab", "haryana", "gujarat", "karnataka", 
-      "kerala", "tamil nadu", "tamilnadu", "bihar", "odisha", "west bengal", "bengal",
-      "madhya pradesh", "uttar pradesh", "rajasthan", "himachal", "jammu", "kashmir",
-      "chhattisgarh", "jharkhand", "assam", "goa", "sikkim", "manipur", "meghalaya"
-    ];
-
     setFetchingWeather(true);
     try {
-      const API_KEY = "ebd9cb275530e32cbbe9bd77a8f2e000";
+      // Directly fetch the internal regional climate normals
       const response = await fetch(
-        `https://api.openweathermap.org/data/2.5/weather?q=${formData.location}&appid=${API_KEY}&units=metric`
+        `http://localhost:8000/api/climate/normals?location=${encodeURIComponent(formData.location)}&season=${formData.season}`
       );
 
       if (!response.ok) {
-        // FALLBACK: If API fails, check if it's a known state we handle in backend
-        const searchLoc = formData.location.toLowerCase();
-        if (INDIAN_STATES.some(state => searchLoc.includes(state))) {
-            const normalResponse = await fetch(`http://localhost:8000/api/climate/normals?location=${formData.location}&season=${formData.season || "Kharif"}`);
-            if (normalResponse.ok) {
-                const normalData = await normalResponse.json();
-                setFormData(prev => ({
-                    ...prev,
-                    temperature: normalData.temperature.toString(),
-                    humidity: normalData.humidity.toString(),
-                }));
-
-                toast({
-                    title: "Regional Climate Loaded",
-                    description: `Fetched seasonal averages for the ${normalData.region} region.`,
-                });
-                setFetchingWeather(false);
-                return;
-            }
-        }
-        throw new Error("Weather data not found");
+        throw new Error("Agro-Climatic data not found for this region");
       }
 
       const data = await response.json();
       setFormData(prev => ({
         ...prev,
-        temperature: data.main.temp.toString(),
-        humidity: data.main.humidity.toString(),
+        temperature: data.temperature.toString(),
+        humidity: data.humidity.toString(),
       }));
 
       toast({
-        title: "Location Identified",
-        description: `Identifying typical climate for ${data.name}.`,
+        title: "Regional Data Loaded",
+        description: `Successfully loaded historical ${formData.season} averages for the ${data.region} region.`,
       });
     } catch (error) {
       console.error(error);
       toast({
-        title: "Location Details",
-        description: "City details not found, but you can still predict yield using the state name.",
-        variant: "default",
+        title: "Mapping Failed",
+        description: "Could not identify this region in our database. Please enter major city/state or input values manually.",
+        variant: "destructive",
       });
     } finally {
       setFetchingWeather(false);

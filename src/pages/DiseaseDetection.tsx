@@ -12,7 +12,7 @@ interface DetectionResult {
   description: string;
   treatment: string;
   prevention: string[];
-  severity: "low" | "medium" | "high";
+  severity: "low" | "medium" | "high" | "green";
   low_confidence?: boolean;
 }
 
@@ -128,6 +128,7 @@ export default function DiseaseDetection() {
 
   const getSeverityColor = (severity: string) => {
     switch (severity) {
+      case "green": return "text-emerald-500 bg-emerald-500/10";
       case "low": return "text-success bg-success/10";
       case "medium": return "text-warning bg-warning/10";
       case "high": return "text-destructive bg-destructive/10";
@@ -276,18 +277,18 @@ export default function DiseaseDetection() {
                   <div className="space-y-6">
                     <div className="flex items-start justify-between">
                       <div>
-                        <div className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-sm font-medium mb-2 ${getSeverityColor(result.severity)}`}>
-                          <AlertTriangle className="w-4 h-4" />
-                          {result.severity.toUpperCase()} SEVERITY
+                        <div className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-sm font-medium mb-2 ${getSeverityColor(result?.severity || "low")}`}>
+                          {result?.severity === "green" ? <CheckCircle2 className="w-4 h-4" /> : <AlertTriangle className="w-4 h-4" />}
+                          {(result?.severity || "low").toUpperCase()} {result?.severity === "green" ? "CONDITION" : "SEVERITY"}
                         </div>
                         <h3 className="font-display text-2xl font-bold text-foreground">
-                          {result.disease_name}
+                          {result?.disease_name || "Unknown Disease"}
                         </h3>
                       </div>
                       <div className="text-right">
                         <div className="text-sm text-muted-foreground">Confidence</div>
                         <div className="font-display text-2xl font-bold text-primary">
-                          {Math.round(result.confidence * 100)}%
+                          {Math.round((result?.confidence || 0) * 100)}%
                         </div>
                       </div>
                     </div>
@@ -295,7 +296,7 @@ export default function DiseaseDetection() {
                     <div>
                       <h4 className="font-semibold text-foreground mb-2">Description</h4>
                       <p className="text-muted-foreground leading-relaxed text-sm">
-                        {result.description}
+                        {result?.description || "No description available."}
                       </p>
                     </div>
 
@@ -305,19 +306,22 @@ export default function DiseaseDetection() {
                         Treatment
                       </h4>
                       <p className="text-foreground text-sm leading-relaxed">
-                        {result.treatment}
+                        {result?.treatment || "No treatment information available."}
                       </p>
                     </div>
 
                     <div>
                       <h4 className="font-semibold text-foreground mb-3">Prevention</h4>
                       <ul className="space-y-2">
-                        {result.prevention.map((tip, index) => (
+                        {result?.prevention?.map?.((tip, index) => (
                           <li key={index} className="flex items-start gap-2 text-sm text-muted-foreground">
                             <CheckCircle2 className="w-4 h-4 text-primary mt-0.5 flex-shrink-0" />
                             <span>{tip}</span>
                           </li>
                         ))}
+                        {(!result?.prevention || result.prevention.length === 0) && (
+                          <li className="text-sm text-muted-foreground italic">No prevention tips provided.</li>
+                        )}
                       </ul>
                     </div>
                   </div>

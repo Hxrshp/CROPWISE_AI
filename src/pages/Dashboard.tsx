@@ -40,6 +40,7 @@ function formatDate(iso: string) {
 }
 
 function formatDiseaseName(name: string) {
+  if (!name) return "Unknown Crop";
   // "Tomato___Early_blight" → "Tomato - Early blight"
   return name
     .replace(/___/g, " – ")
@@ -72,8 +73,10 @@ export default function Dashboard() {
   // Build disease distribution for pie chart
   const diseaseCountMap: Record<string, number> = {};
   detections.forEach(d => {
-    const name = formatDiseaseName(d.disease_name);
-    diseaseCountMap[name] = (diseaseCountMap[name] || 0) + 1;
+    if (d && d.disease_name) {
+      const name = formatDiseaseName(d.disease_name);
+      diseaseCountMap[name] = (diseaseCountMap[name] || 0) + 1;
+    }
   });
   const diseaseChartData = Object.entries(diseaseCountMap)
     .map(([name, count], i) => ({
@@ -160,10 +163,10 @@ export default function Dashboard() {
               {/* Stats Cards */}
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
                 {[
-                  { label: "Total Detections", value: stats.totalDetections.toString(), icon: Camera, sub: "disease scans" },
-                  { label: "Predictions Made", value: stats.totalPredictions.toString(), icon: TrendingUp, sub: "yield predictions" },
-                  { label: "Healthy Crops", value: stats.totalDetections > 0 ? `${stats.healthyPercent}%` : "—", icon: CheckCircle2, sub: "of scanned crops" },
-                  { label: "Avg Yield", value: stats.avgYield > 0 ? stats.avgYield.toLocaleString() : "—", icon: Activity, sub: stats.avgUnit },
+                  { label: "Total Detections", value: (stats?.totalDetections ?? 0).toString(), icon: Camera, sub: "disease scans" },
+                  { label: "Predictions Made", value: (stats?.totalPredictions ?? 0).toString(), icon: TrendingUp, sub: "yield predictions" },
+                  { label: "Healthy Crops", value: (stats?.totalDetections ?? 0) > 0 ? `${stats.healthyPercent}%` : "—", icon: CheckCircle2, sub: "of scanned crops" },
+                  { label: "Avg Yield", value: (stats?.avgYield ?? 0) > 0 ? stats.avgYield.toLocaleString() : "—", icon: Activity, sub: stats?.avgUnit ?? "kg/ha" },
                 ].map((stat, index) => (
                   <Card key={index} className="border-border/50 animate-fade-in" style={{ animationDelay: `${index * 100}ms` }}>
                     <CardContent className="p-4 lg:p-6">
@@ -260,7 +263,7 @@ export default function Dashboard() {
                                 </div>
                                 <div className="text-xs text-muted-foreground flex items-center gap-1">
                                   <Calendar className="w-3 h-3" />
-                                  {formatDate(item.date)}
+                                  {item.date ? formatDate(item.date) : "Unknown Date"}
                                 </div>
                               </div>
                             </div>
@@ -303,10 +306,10 @@ export default function Dashboard() {
                                 <TrendingUp className="w-5 h-5 text-primary" />
                               </div>
                               <div>
-                                <div className="font-medium text-foreground">{item.crop_type}</div>
+                                <div className="font-medium text-foreground">{item.crop_type || "Unknown Crop"}</div>
                                 <div className="text-xs text-muted-foreground flex items-center gap-1">
                                   <Calendar className="w-3 h-3" />
-                                  {formatDate(item.date)} · {item.location}
+                                  {item.date ? formatDate(item.date) : "Unknown Date"} · {item.location || "Unknown Location"}
                                 </div>
                               </div>
                             </div>

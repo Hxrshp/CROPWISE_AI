@@ -48,7 +48,9 @@ export function saveDetection(data: Omit<DetectionRecord, "id" | "date">): Detec
 export function getDetections(): DetectionRecord[] {
   try {
     const raw = localStorage.getItem(DETECTIONS_KEY);
-    return raw ? JSON.parse(raw) : [];
+    if (!raw) return [];
+    const data = JSON.parse(raw);
+    return Array.isArray(data) ? data : [];
   } catch {
     return [];
   }
@@ -76,7 +78,9 @@ export function savePrediction(data: Omit<PredictionRecord, "id" | "date">): Pre
 export function getPredictions(): PredictionRecord[] {
   try {
     const raw = localStorage.getItem(PREDICTIONS_KEY);
-    return raw ? JSON.parse(raw) : [];
+    if (!raw) return [];
+    const data = JSON.parse(raw);
+    return Array.isArray(data) ? data : [];
   } catch {
     return [];
   }
@@ -96,17 +100,18 @@ export function getStats() {
   const totalPredictions = predictions.length;
 
   const healthyCount = detections.filter(d =>
-    d.disease_name.toLowerCase().includes("healthy")
+    (d.disease_name || "").toLowerCase().includes("healthy")
   ).length;
+  
   const healthyPercent = totalDetections > 0
     ? Math.round((healthyCount / totalDetections) * 100)
     : 0;
 
   const avgYield = predictions.length > 0
-    ? Math.round(predictions.reduce((sum, p) => sum + p.predicted_yield, 0) / predictions.length)
+    ? Math.round(predictions.reduce((sum, p) => sum + (p.predicted_yield || 0), 0) / predictions.length)
     : 0;
 
-  const avgUnit = predictions.length > 0 ? predictions[0].unit : "kg/ha";
+  const avgUnit = (predictions.length > 0 && predictions[0]?.unit) ? predictions[0].unit : "kg/ha";
 
   return {
     totalDetections,
