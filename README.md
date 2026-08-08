@@ -1,6 +1,11 @@
 # 🌾 CropWise AI
 
-AI-powered crop disease detection and yield prediction system built for farmers — no login required.
+[![Live Demo](https://img.shields.io/badge/demo-live-brightgreen?style=for-the-badge&logo=render)](https://cropwise-ai-cxjd.onrender.com/)
+[![GitHub Repo](https://img.shields.io/badge/github-repo-blue?style=for-the-badge&logo=github)](https://github.com/Hxrshp/CROPWISE_AI)
+
+An AI-powered crop disease detection and yield prediction system built for farmers.
+
+🚀 **Live Demo**: [cropwise-ai-cxjd.onrender.com](https://cropwise-ai-cxjd.onrender.com/)
 
 ## Features
 
@@ -31,8 +36,8 @@ AI-powered crop disease detection and yield prediction system built for farmers 
 
 ```bash
 # Clone the repo
-git clone https://github.com/Subham8705/cropdet.git
-cd cropdet
+git clone https://github.com/Hxrshp/CROPWISE_AI.git
+cd CROPWISE_AI
 
 # Install dependencies
 npm install
@@ -51,6 +56,18 @@ pip install -r requirements.txt
 
 # Start the API server (runs on http://localhost:8000)
 uvicorn main:app --reload
+```
+
+### Docker (Production Deployment)
+
+You can build and run the entire unified project (React frontend served statically by the FastAPI backend) inside a single container:
+
+```bash
+# Build the Docker image
+docker build -t cropwise-ai .
+
+# Run the container (runs on http://localhost:8000)
+docker run -p 8000:8000 cropwise-ai
 ```
 
 ### Train the Disease Model (Optional)
