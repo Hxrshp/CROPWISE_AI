@@ -4,173 +4,176 @@ import tensorflow as tf
 import io
 import os
 import json
+from typing import Dict, List, Optional
 
-MODEL_PATH = os.path.join(os.path.dirname(__file__), "models", "plant_disease_model.h5")
-CLASS_MAPPING_PATH = os.path.join(os.path.dirname(__file__), "models", "class_mapping.json")
+# Paths to models
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+MODELS_DIR = os.path.join(BASE_DIR, "models")
+NEW_MODELS_DIR = os.path.join(BASE_DIR, "new_models")
 
-from tensorflow.keras.applications.mobilenet_v2 import preprocess_input
+# Load specialized model paths
+SPECIALIZED_MODELS = {
+    "corn": os.path.join(MODELS_DIR, "specialized", "corn_model.h5"),
+    "cotton": os.path.join(MODELS_DIR, "specialized", "cotton_model.keras"),
+    "paddy": os.path.join(MODELS_DIR, "specialized", "paddy_model.h5"),
+    "general": os.path.join(NEW_MODELS_DIR, "crop_disease_model.keras")
+}
 
-class DiseaseDetector:
+LEAF_MODEL_PATH = os.path.join(NEW_MODELS_DIR, "leaf_classifier.keras")
+
+# Class mappings
+CLASS_MAPPINGS = {
+    "corn": ["Blight", "Common_Rust", "Gray_Leaf_Spot", "Healthy"],
+    "cotton": ["bacterial_blight", "curl_virus", "fussarium_wilt", "healthy"],
+    "paddy": [
+        "bacterial_leaf_blight", "bacterial_leaf_streak", "bacterial_panicle_blight", 
+        "blast", "brown_spot", "dead_heart", "downy_mildew", "hispa", "normal", "tungro"
+    ],
+    "general": [
+        "Pepper__bell___Bacterial_spot", "Pepper__bell___healthy",
+        "Potato___Early_blight", "Potato___Late_blight", "Potato___healthy",
+        "Tomato_Bacterial_spot", "Tomato_Early_blight", "Tomato_Late_blight",
+        "Tomato_Leaf_Mold", "Tomato_Septoria_leaf_spot",
+        "Tomato_Spider_mites_Two_spotted_spider_mite", "Tomato__Target_Spot",
+        "Tomato__Tomato_YellowLeaf__Curl_Virus", "Tomato__Tomato_mosaic_virus",
+        "Tomato_healthy"
+    ]
+}
+
+class MultiCropDetector:
     def __init__(self):
-        self.model = None
-        self.class_names = []
-        self.load_class_mapping()
-        self.load_model()
+        self.models = {}
+        self.leaf_model = None
+        self.current_crop = "general"
+        
+    def _get_model(self, crop_type: str):
+        if crop_type not in SPECIALIZED_MODELS:
+            crop_type = "general"
+            
+        if crop_type not in self.models:
+            model_path = SPECIALIZED_MODELS[crop_type]
+            if os.path.exists(model_path):
+                print(f"Loading {crop_type} model from {model_path}...")
+                self.models[crop_type] = tf.keras.models.load_model(model_path)
+            else:
+                print(f"Warning: Model for {crop_type} not found at {model_path}")
+                return None
+        return self.models[crop_type]
 
-    def load_class_mapping(self):
-        """Load class names from the JSON file generated during training"""
-        if os.path.exists(CLASS_MAPPING_PATH):
-            try:
-                with open(CLASS_MAPPING_PATH, 'r') as f:
-                    class_mapping = json.load(f)
-                # Convert string keys to integers and sort by index
-                self.class_names = [class_mapping[str(i)] for i in range(len(class_mapping))]
-                print(f"✓ Loaded {len(self.class_names)} class names from {CLASS_MAPPING_PATH}")
-            except Exception as e:
-                print(f"Failed to load class mapping: {e}")
-                self.class_names = self._get_default_class_names()
-        else:
-            print(f"Class mapping file not found at {CLASS_MAPPING_PATH}. Using default class names.")
-            self.class_names = self._get_default_class_names()
+    def _get_leaf_model(self):
+        if self.leaf_model is None:
+            if os.path.exists(LEAF_MODEL_PATH):
+                print(f"Loading leaf classifier from {LEAF_MODEL_PATH}...")
+                self.leaf_model = tf.keras.models.load_model(LEAF_MODEL_PATH)
+        return self.leaf_model
 
-    def _get_default_class_names(self):
-        """Fallback class names (PlantVillage dataset)"""
-        return [
-            'Apple___Apple_scab', 'Apple___Black_rot', 'Apple___Cedar_apple_rust', 'Apple___healthy',
-            'Blueberry___healthy', 'Cherry_(including_sour)___Powdery_mildew', 'Cherry_(including_sour)___healthy',
-            'Corn_(maize)___Cercospora_leaf_spot Gray_leaf_spot', 'Corn_(maize)___Common_rust_',
-            'Corn_(maize)___Northern_Leaf_Blight', 'Corn_(maize)___healthy', 'Grape___Black_rot',
-            'Grape___Esca_(Black_Measles)', 'Grape___Leaf_blight_(Isariopsis_Leaf_Spot)', 'Grape___healthy',
-            'Orange___Haunglongbing_(Citrus_greening)', 'Peach___Bacterial_spot', 'Peach___healthy',
-            'Pepper,_bell___Bacterial_spot', 'Pepper,_bell___healthy', 'Potato___Early_blight',
-            'Potato___Late_blight', 'Potato___healthy', 'Raspberry___healthy', 'Soybean___healthy',
-            'Squash___Powdery_mildew', 'Strawberry___Leaf_scorch', 'Strawberry___healthy',
-            'Tomato___Bacterial_spot', 'Tomato___Early_blight', 'Tomato___Late_blight', 'Tomato___Leaf_Mold',
-            'Tomato___Septoria_leaf_spot', 'Tomato___Spider_mites Two-spotted_spider_mite',
-            'Tomato___Target_Spot', 'Tomato___Tomato_Yellow_Leaf_Curl_Virus', 'Tomato___Tomato_mosaic_virus',
-            'Tomato___healthy'
-        ]
-
-    def load_model(self):
-        if os.path.exists(MODEL_PATH):
-            try:
-                self.model = tf.keras.models.load_model(MODEL_PATH)
-                print(f"✓ Model loaded from {MODEL_PATH}")
-                print(f"  Model expects {len(self.class_names)} classes")
-            except Exception as e:
-                print(f"✗ Failed to load model: {e}")
-                self.model = None
-        else:
-            print(f"⚠ Model file not found at {MODEL_PATH}. Using mock predictions.")
-            print(f"  Run 'python train_model.py' to train the model.")
-            self.model = None
-
-    def preprocess_image(self, image_bytes, augmentation=None):
-        """
-        Loads and prepares image. 
-        Supports Test-Time Augmentation (TTA) modes.
-        """
+    def preprocess_image(self, image_bytes):
         img = Image.open(io.BytesIO(image_bytes))
-        img = img.resize((224, 224))
-        
-        if augmentation == 'flip_lr':
-            img = img.transpose(Image.FLIP_LEFT_RIGHT)
-        elif augmentation == 'flip_ud':
-            img = img.transpose(Image.FLIP_TOP_BOTTOM)
-        elif augmentation == 'rotate_90':
-            img = img.rotate(90)
-        elif augmentation == 'rotate_270':
-            img = img.rotate(270)
-        
-        img_array = np.array(img)
-        # Switch to official MobileNetV2 preprocessing ([-1, 1] scaling)
-        img_array = preprocess_input(img_array.astype(np.float32))
-        img_array = np.expand_dims(img_array, axis=0)
-        return img_array
+        img = img.convert("RGB").resize((224, 224))
+        img_array = np.array(img, dtype=np.float32) / 255.0
+        return np.expand_dims(img_array, axis=0)
 
-    def predict(self, image_bytes):
-        if not self.model:
-            # Mock prediction for testing without model
-            import random
-            predicted_class = random.choice(self.class_names) if self.class_names else "Unknown"
+    def predict(self, image_bytes, crop_type: str = "general"):
+        # 1. Preprocess
+        img_array = self.preprocess_image(image_bytes)
+        
+        # 2. Soft Leaf Quality Check (No hard rejection)
+        is_valid_leaf = True
+        leaf_model = self._get_leaf_model()
+        if leaf_model:
+            leaf_prob = float(leaf_model.predict(img_array, verbose=0)[0][0])
+            print(f"DEBUG: leaf classifier prediction probability: {leaf_prob}")
+            # Flag as invalid leaf if >= 85% sure it's NOT a leaf
+            if leaf_prob >= 0.85:
+                is_valid_leaf = False
+
+        # 3. --- AUTO-ROUTING ---
+        # We run all models and see which one is most 'confident' about the image.
+        expert_results = []
+        for type_key in SPECIALIZED_MODELS.keys():
+            model = self._get_model(type_key)
+            if not model: continue
+            
+            preds = model.predict(img_array, verbose=0)[0]
+            
+            top_idx = np.argmax(preds)
+            conf = float(preds[top_idx])
+            class_names = CLASS_MAPPINGS.get(type_key, CLASS_MAPPINGS["general"])
+            
+            expert_results.append({
+                "crop": type_key,
+                "confidence": conf,
+                "class": class_names[top_idx],
+                "all_preds": preds
+            })
+            
+        # Select the 'Winner' based on confidence
+        if not expert_results:
             return {
-                "disease_name": predicted_class,
-                "confidence": random.uniform(0.85, 0.99),
-                "description": self.get_disease_info(predicted_class, "description"),
-                "treatment": self.get_disease_info(predicted_class, "treatment"),
-                "prevention": self.get_disease_info(predicted_class, "prevention"),
-                "severity": self.get_disease_info(predicted_class, "severity"),
-                "low_confidence": False
+                "disease_name": "System Error",
+                "confidence": 0.0,
+                "description": "Classification models could not be loaded. Please check backend logs.",
+                "treatment": "N/A",
+                "prevention": [],
+                "severity": "low",
+                "low_confidence": True,
+                "is_valid_leaf": False
             }
+            
+        # We favor specialized models (Corn/Cotton/Paddy) if they are > 60% sure
+        winner = max(expert_results, key=lambda x: x["confidence"])
+        
+        # 4. Format Result
+        predicted_class = winner["class"]
+        confidence = winner["confidence"]
+        detected_crop = winner["crop"]
+        
+        print(f"DEBUG: Auto-Router selected {detected_crop.upper()} (Confidence: {round(confidence, 2)})")
 
-        # Stage 2: Test-Time Augmentation (TTA)
-        # We predict on 5 variations of the image and average the results
-        tta_modes = [None, 'flip_lr', 'flip_ud', 'rotate_90', 'rotate_270']
-        all_preds = []
+        # Import advisory helper from new_models
+        import sys
+        sys.path.append(os.path.join(BASE_DIR, "new_models"))
+        from advisory import get_leaf_advisory, enrich_farmer_advisory
+        from utils import is_healthy
+
+        healthy = is_healthy(predicted_class)
+        confidence_pct = confidence * 100.0
         
-        for mode in tta_modes:
-            processed = self.preprocess_image(image_bytes, augmentation=mode)
-            preds = self.model.predict(processed, verbose=0)[0]
-            all_preds.append(preds)
+        # Fetch detailed advisory guidance
+        advisory = get_leaf_advisory(predicted_class, confidence_pct)
+        advisory = enrich_farmer_advisory(predicted_class, confidence_pct, advisory, healthy)
+
+        # Build treatment details
+        chem_steps = advisory.get("chemical_treatment", [])
+        org_steps = advisory.get("organic_treatment", [])
         
-        # Calculate mean probability across all augmentations
-        avg_preds = np.mean(all_preds, axis=0)
+        treatments = []
+        if org_steps:
+            treatments.append("Organic Treatment:\n" + "\n".join(f"- {t}" for t in org_steps))
+        if chem_steps:
+            treatments.append("Chemical Treatment:\n" + "\n".join(f"- {t}" for t in chem_steps))
+            
+        treatment_text = "\n\n".join(treatments) if treatments else "Consult a local agricultural extension for treatments."
         
-        top_idx = np.argmax(avg_preds)
-        predicted_class = self.class_names[top_idx]
-        confidence = float(avg_preds[top_idx])
-        
-        print(f"DEBUG: TTA Analysis Complete. Consensus Confidence Score: {round(confidence, 4)} ({predicted_class})")
+        import re
+        display_name = re.sub(r'\s+', ' ', predicted_class.replace("___", " - ").replace("_", " "))
+        severity_level = "low" if healthy else advisory.get("severity", "medium").lower()
+
+        # Build description with warning if not identified as leaf
+        cause_desc = advisory.get("cause") or f"Automatically detected {detected_crop.upper()} leaf with {predicted_class}."
+        if not is_valid_leaf:
+            cause_desc = "\u26a0\ufe0f NOTE: The AI had difficulty identifying a clear leaf in this image (please verify this is a centered, well-lit photo of a leaf). " + cause_desc
 
         return {
-            "disease_name": predicted_class,
+            "disease_name": display_name,
             "confidence": confidence,
-            "description": self.get_disease_info(predicted_class, "description"),
-            "treatment": self.get_disease_info(predicted_class, "treatment"),
-            "prevention": self.get_disease_info(predicted_class, "prevention"),
-            "severity": self.get_disease_info(predicted_class, "severity"),
-            "low_confidence": False
+            "description": cause_desc,
+            "treatment": treatment_text,
+            "prevention": advisory.get("prevention") or ["Maintain proper irrigation", "Regularly scout for pests"],
+            "severity": severity_level,
+            "low_confidence": confidence < 0.65,
+            "is_valid_leaf": is_valid_leaf,
+            "detected_crop": detected_crop
         }
 
-    def get_disease_info(self, disease_name, info_type):
-        # Placeholder for disease database
-        # In a real app, this would query a DB or a large JSON mapping
-        descriptions = {
-            "Apple___Black_rot": "Black rot is a fungus that infects apple trees. It causes leaf spots, fruit rot, and cankers on limbs.",
-            "Tomato___Early_blight": "Early blight is a common tomato disease caused by the fungus Alternaria solani. It targets leaves, stems, and fruit.",
-            "default": f"Detailed information about {disease_name.replace('___', ' ')}."
-        }
-        
-        treatments = {
-            "Apple___Black_rot": "Remove infected plant parts. Apply fungicides like Captan or Sulfur.",
-            "Tomato___Early_blight": "Prune bottom leaves to improve airflow. Apply copper-based fungicides.",
-            "default": "Consult a local agricultural extension for specific chemical or organic treatments."
-        }
-
-        preventions = {
-             "Apple___Black_rot": ["Sanitation is key", "Remove dead wood", "Remove mummified fruit"],
-             "Tomato___Early_blight": ["Rotate crops", "Mulch soil", "Prevent spores from splashing onto leaves"],
-             "default": ["Practice crop rotation", "Keep the field clean of debris"]
-        }
-
-        severities = {
-            "Apple___Black_rot": "medium",
-            "Apple___Cedar_apple_rust": "low",
-            "Potato___Late_blight": "high",
-            "Tomato___Late_blight": "high",
-            "default": "low"
-        }
-
-        if info_type == "description":
-            return descriptions.get(disease_name, descriptions["default"])
-        elif info_type == "treatment":
-            return treatments.get(disease_name, treatments["default"])
-        elif info_type == "prevention":
-            # Ensure it returns a list
-            val = preventions.get(disease_name, preventions["default"])
-            return val if isinstance(val, list) else [val]
-        elif info_type == "severity":
-             return severities.get(disease_name, severities["default"])
-        return ""
-
-detector = DiseaseDetector()
+detector = MultiCropDetector()

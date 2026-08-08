@@ -14,6 +14,7 @@ interface DetectionResult {
   prevention: string[];
   severity: "low" | "medium" | "high" | "green";
   low_confidence?: boolean;
+  warning?: string;
 }
 
 export default function DiseaseDetection() {
@@ -162,66 +163,67 @@ export default function DiseaseDetection() {
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                {!imagePreview ? (
-                  <div
-                    onDragEnter={handleDrag}
-                    onDragLeave={handleDrag}
-                    onDragOver={handleDrag}
-                    onDrop={handleDrop}
-                    className={`relative border-2 border-dashed rounded-xl p-12 text-center transition-all duration-200 ${dragActive
-                      ? "border-primary bg-primary/5"
-                      : "border-border hover:border-primary/50 hover:bg-muted/50"
+                  {!imagePreview ? (
+                    <div
+                      onDragEnter={handleDrag}
+                      onDragLeave={handleDrag}
+                      onDragOver={handleDrag}
+                      onDrop={handleDrop}
+                      className={`relative border-2 border-dashed rounded-xl p-12 text-center transition-all duration-200 ${
+                        dragActive
+                          ? "border-primary bg-primary/5"
+                          : "border-border hover:border-primary/50 hover:bg-muted/50"
                       }`}
-                  >
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={handleFileChange}
-                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                    />
-                    <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-4">
-                      <Camera className="w-8 h-8 text-primary" />
-                    </div>
-                    <h3 className="font-display font-semibold text-lg text-foreground mb-2">
-                      Drag & Drop or Click
-                    </h3>
-                    <p className="text-muted-foreground">
-                      Best results with clear, single-leaf photos.
-                    </p>
-                  </div>
-                ) : (
-                  <div className="space-y-4">
-                    <div className="relative rounded-xl overflow-hidden bg-muted aspect-square">
-                      <img
-                        src={imagePreview}
-                        alt="Uploaded crop"
-                        className="w-full h-full object-cover"
+                    >
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={handleFileChange}
+                        className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                       />
-                      {loading && (
-                        <div className="absolute inset-0 bg-foreground/50 flex items-center justify-center">
-                          <div className="text-center text-primary-foreground">
-                            <Loader2 className="w-12 h-12 animate-spin mx-auto mb-2" />
-                            <p className="font-medium">Analyzing...</p>
+                      <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-4">
+                        <Camera className="w-8 h-8 text-primary" />
+                      </div>
+                      <h3 className="font-display font-semibold text-lg text-foreground mb-2">
+                        Drag & Drop or Click
+                      </h3>
+                      <p className="text-muted-foreground">
+                        Best results with clear, single-leaf photos.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-4">
+                      <div className="relative rounded-xl overflow-hidden bg-muted aspect-square">
+                        <img
+                          src={imagePreview}
+                          alt="Uploaded crop"
+                          className="w-full h-full object-cover"
+                        />
+                        {loading && (
+                          <div className="absolute inset-0 bg-foreground/50 flex items-center justify-center">
+                            <div className="text-center text-primary-foreground">
+                              <Loader2 className="w-12 h-12 animate-spin mx-auto mb-2" />
+                              <p className="font-medium">Analyzing...</p>
+                            </div>
                           </div>
-                        </div>
-                      )}
+                        )}
+                      </div>
+                      <div className="flex gap-3">
+                        <Button
+                          onClick={analyzeImage}
+                          disabled={loading}
+                          variant="hero"
+                          className="flex-1"
+                        >
+                          <Camera className="w-4 h-4 mr-2" />
+                          Analyze Photo
+                        </Button>
+                        <Button onClick={resetAnalysis} variant="outline" disabled={loading}>
+                          Reset
+                        </Button>
+                      </div>
                     </div>
-                    <div className="flex gap-3">
-                      <Button
-                        onClick={analyzeImage}
-                        disabled={loading}
-                        variant="hero"
-                        className="flex-1"
-                      >
-                        <Camera className="w-4 h-4 mr-2" />
-                        Analyze Photo
-                      </Button>
-                      <Button onClick={resetAnalysis} variant="outline" disabled={loading}>
-                        Reset
-                      </Button>
-                    </div>
-                  </div>
-                )}
+                  )}
               </CardContent>
             </Card>
 
@@ -292,6 +294,8 @@ export default function DiseaseDetection() {
                         </div>
                       </div>
                     </div>
+
+
 
                     <div>
                       <h4 className="font-semibold text-foreground mb-2">Description</h4>

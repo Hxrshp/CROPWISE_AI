@@ -189,7 +189,7 @@ class YieldEngine:
 
         if is_extreme_event:
             score -= 85 # Catastrophic penalty
-            details.append(f"⚠️ EXTREME WEATHER ANOMALY: {data.temperature}°C is atypical for this region/season. High risk of total crop failure.")
+            details.append(f"\u26a0\ufe0f EXTREME WEATHER ANOMALY: {data.temperature}\u00b0C is atypical for this region/season. High risk of total crop failure.")
             risk_factors.append("Extreme weather anomaly")
 
         if data.season not in crop_info["ideal_seasons"]:
@@ -201,12 +201,12 @@ class YieldEngine:
         if temp_to_use < min_temp:
             penalty = (min_temp - temp_to_use) * 4
             score -= penalty
-            details.append(f"Region is cooler ({round(temp_to_use, 1)}°C) than ideal.")
+            details.append(f"Region is cooler ({round(temp_to_use, 1)}\u00b0C) than ideal.")
             risk_factors.append("Cold stress")
         elif temp_to_use > max_temp:
             penalty = (temp_to_use - max_temp) * 4
             score -= penalty
-            details.append(f"Region is warmer ({round(temp_to_use, 1)}°C) than ideal.")
+            details.append(f"Region is warmer ({round(temp_to_use, 1)}\u00b0C) than ideal.")
             risk_factors.append("Heat stress")
 
         if data.season == "Kharif" and hum_to_use < 60:

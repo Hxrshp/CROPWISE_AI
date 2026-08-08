@@ -30,9 +30,9 @@ from ai_engine import detector
 from fastapi import File, UploadFile
 
 @app.post("/predict/disease")
-async def predict_disease(file: UploadFile = File(...)):
+async def predict_disease(file: UploadFile = File(...), crop_type: str = "general"):
     image_bytes = await file.read()
-    result = detector.predict(image_bytes)
+    result = detector.predict(image_bytes, crop_type=crop_type)
     return result
 
 from yield_engine import yield_engine, YieldInput

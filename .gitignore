@@ -52,3 +52,6 @@ Desktop.ini
 # Lock files (optional - uncomment if not needed)
 # bun.lockb
 # package-lock.json
+
+# Vite config timestamp files
+vite.config.ts.timestamp-*

@@ -1,23 +1,14 @@
 import requests
-import sys
+import os
 
-def test_predict():
-    url = "http://localhost:8000/predict/disease"
-    image_path = "test_leaf.jpg" # You'll need a dummy image here or I can generate one
-    
-    # Create a dummy image if not exists
-    from PIL import Image
-    import numpy as np
-    img = Image.fromarray(np.random.randint(0, 255, (224, 224, 3), dtype=np.uint8))
-    img.save(image_path)
-    
-    try:
-        files = {"file": open(image_path, "rb")}
+url = "http://localhost:8000/predict/disease"
+image_path = "test_image.jpg" # Replace with a real image path
+
+if os.path.exists(image_path):
+    with open(image_path, 'rb') as f:
+        files = {'file': (image_path, f, 'image/jpeg')}
         response = requests.post(url, files=files)
-        print(f"Status Code: {response.status_code}")
-        print(f"Response: {response.json()}")
-    except Exception as e:
-        print(f"Error: {e}")
-
-if __name__ == "__main__":
-    test_predict()
+        print(f"Status: {response.status_code}")
+        print(response.json())
+else:
+    print(f"Please place a '{image_path}' in this directory to test.")
