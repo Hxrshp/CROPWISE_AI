@@ -1,5 +1,8 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, File, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
+import os
 
 app = FastAPI(title="CropWise AI Backend")
 
@@ -18,8 +21,14 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+dist_path = os.path.join(BASE_DIR, "..", "dist")
+
 @app.get("/")
 def read_root():
+    index_file = os.path.join(dist_path, "index.html")
+    if os.path.exists(index_file):
+        return FileResponse(index_file)
     return {"message": "Welcome to CropWise AI Backend"}
 
 @app.get("/health")
@@ -27,7 +36,6 @@ def health_check():
     return {"status": "healthy"}
 
 from ai_engine import detector
-from fastapi import File, UploadFile
 
 @app.post("/predict/disease")
 async def predict_disease(file: UploadFile = File(...), crop_type: str = "general"):
@@ -45,6 +53,24 @@ def predict_yield(data: YieldInput):
 @app.get("/api/climate/normals")
 def get_climate_normals(location: str, season: str = "Kharif"):
     return yield_engine.get_normals(location, season)
+
+# Serve built frontend static assets if they exist
+if os.path.exists(dist_path):
+    assets_path = os.path.join(dist_path, "assets")
+    if os.path.exists(assets_path):
+        app.mount("/assets", StaticFiles(directory=assets_path), name="assets")
+        
+    # Catch-all route to redirect all UI requests to React SPA
+    @app.get("/{catchall:path}")
+    async def serve_spa(catchall: str):
+        if catchall.startswith("api/") or catchall.startswith("predict/") or catchall == "health":
+            from fastapi import HTTPException
+            raise HTTPException(status_code=404, detail="API endpoint not found")
+            
+        index_file = os.path.join(dist_path, "index.html")
+        if os.path.exists(index_file):
+            return FileResponse(index_file)
+        return {"message": "Welcome to CropWise AI Backend"}
 
 if __name__ == "__main__":
     import uvicorn

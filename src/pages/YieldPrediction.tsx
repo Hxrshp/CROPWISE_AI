@@ -72,7 +72,8 @@ export default function YieldPrediction() {
 
     setLoading(true);
     try {
-      const response = await fetch("http://localhost:8000/predict/yield", {
+      const apiBase = window.location.hostname === "localhost" ? "http://localhost:8000" : "";
+      const response = await fetch(`${apiBase}/predict/yield`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -135,8 +136,9 @@ export default function YieldPrediction() {
       const locationName = data.name;
 
       // Now fetch internal NORMALS for this location and current season
+      const apiBase = window.location.hostname === "localhost" ? "http://localhost:8000" : "";
       const normalResponse = await fetch(
-        `http://localhost:8000/api/climate/normals?location=${encodeURIComponent(locationName)}&season=${formData.season || "Kharif"}`
+        `${apiBase}/api/climate/normals?location=${encodeURIComponent(locationName)}&season=${formData.season || "Kharif"}`
       );
 
       if (normalResponse.ok) {
@@ -219,8 +221,9 @@ export default function YieldPrediction() {
     setFetchingWeather(true);
     try {
       // Directly fetch the internal regional climate normals
+      const apiBase = window.location.hostname === "localhost" ? "http://localhost:8000" : "";
       const response = await fetch(
-        `http://localhost:8000/api/climate/normals?location=${encodeURIComponent(formData.location)}&season=${formData.season}`
+        `${apiBase}/api/climate/normals?location=${encodeURIComponent(formData.location)}&season=${formData.season}`
       );
 
       if (!response.ok) {

@@ -78,7 +78,8 @@ export default function DiseaseDetection() {
       const formData = new FormData();
       formData.append("file", selectedFile);
 
-      const response = await fetch("http://localhost:8000/predict/disease", {
+      const apiBase = window.location.hostname === "localhost" ? "http://localhost:8000" : "";
+      const response = await fetch(`${apiBase}/predict/disease`, {
         method: "POST",
         body: formData,
       });

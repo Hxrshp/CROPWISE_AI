@@ -1,0 +1,16 @@
+node_modules/
+dist/
+dist-ssr/
+.git/
+.agents/
+.vscode/
+.idea/
+.env*
+*.log
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.venv/
+venv/
+backend/plantvillage dataset/
